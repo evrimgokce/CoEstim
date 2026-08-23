@@ -1,0 +1,121 @@
+1. Data preparation
+
+library(readxl)
+coestim <- read_excel("coestim.xlsx")
+
+2. Acceptance scores (one sample t test with Holm correction)
+
+t.test(coestim$Usefulness, mu = 3)
+t.test(coestim$Ease_of_use, mu = 3)
+t.test(coestim$Enjoyment, mu = 3)
+t.test(coestim$Intention_to_use, mu = 3)
+
+3. Effect sizes
+
+d_usefulness <-
+  (mean(coestim$Usefulness, na.rm = TRUE) - 3) /
+  sd(coestim$Usefulness, na.rm = TRUE)
+
+d_ease_of_use <-
+  (mean(coestim$Ease_of_use, na.rm = TRUE) - 3) /
+  sd(coestim$Ease_of_use, na.rm = TRUE)
+
+d_enjoyment <-
+  (mean(coestim$Enjoyment, na.rm = TRUE) - 3) /
+  sd(coestim$Enjoyment, na.rm = TRUE)
+
+d_intention <-
+  (mean(coestim$Intention_to_use, na.rm = TRUE) - 3) /
+  sd(coestim$Intention_to_use, na.rm = TRUE)
+
+d_usefulness
+d_ease_of_use
+d_enjoyment
+d_intention
+
+4. Participant characteristics
+
+mean(coestim$Age, na.rm = TRUE)
+sd(coestim$Age, na.rm = TRUE)
+range(coestim$Age, na.rm = TRUE)
+
+table(
+  coestim$Education,
+  useNA = "ifany"
+)
+
+5. Regression analysis
+
+5.1. Load packages
+library(dplyr)
+library(tidyr)
+library(lmtest)
+library(sandwich)
+
+5.2. Data preparation
+coestim <- coestim %>%
+  rename(
+    SARCF = `SARC-F`,
+    Mobility_aid = `Mobility aid`
+  ) %>%
+  mutate(
+    Sex = factor(Sex),
+    Faller = factor(
+      ifelse(Falls > 0, 1, 0),
+      levels = c(0, 1),
+      labels = c("Non-faller", "Faller")
+    )
+  )
+
+5.3. Complete case analysis dataset
+analysis_data <- coestim %>%
+  drop_na(
+    Intention_to_use, Age, Sex, Education,
+    SARCF, Faller, MFES, SEE
+  )
+
+5.4. Hierarchical regression models
+
+model_1 <- lm(
+  Intention_to_use ~ Age + Sex + Education,
+  data = analysis_data
+)
+
+model_2 <- lm(
+  Intention_to_use ~ Age + Sex + Education +
+    SARCF + Faller,
+  data = analysis_data
+)
+
+model_3 <- lm(
+  Intention_to_use ~ Age + Sex + Education +
+    SARCF + Faller + MFES + SEE,
+  data = analysis_data
+)
+
+5.5. Model comparisons
+anova(model_1, model_2)
+anova(model_2, model_3)
+
+5.6. Variance and change in R-squared
+r2 <- c(
+  summary(model_1)$r.squared,
+  summary(model_2)$r.squared,
+  summary(model_3)$r.squared
+)
+
+data.frame(
+  Model = c("Demographics", "Clinical need", "Self-efficacy"),
+  R2 = r2,
+  Delta_R2 = c(NA, diff(r2))
+)
+
+5.7. Regression coefficients with H3 standard errors
+coeftest(
+  model_3,
+  vcov = vcovHC(model_3, type = "HC3")
+)
+
+library(effectsize)
+
+standardize_parameters(model_3)
